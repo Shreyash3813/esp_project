@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BMS and Solar Storage Dashboard</title>
+<style>
+:root{--bg:#f6f8f7;--card:#fff;--text:#1b2a24;--muted:#5b6b64;--line:#d9e2de;--accent:#1f8a5b}
+@media (prefers-color-scheme:dark){:root{--bg:#121a17;--card:#1a2420;--text:#e6efeb;--muted:#9bb0a7;--line:#2c3a34;--accent:#4cc38a}}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:20px 24px}h1{margin:0;font-size:1.3rem}p{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+main{padding:0 24px 32px;max-width:1200px;margin:auto}
+select{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:1rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card b{display:block;font-size:1.4rem;color:var(--accent)}.card span{font-size:.8rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+nav{display:flex;gap:14px;margin-top:10px;flex-wrap:wrap}nav a{color:var(--accent);text-decoration:none;font-size:.9rem}
+section{margin-top:32px}h2{font-size:1.1rem;margin:0 0 8px}
+button{padding:8px 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;font-size:.95rem;cursor:pointer}
+button.alt{background:transparent;color:var(--accent)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}.ctl label{font-size:.8rem;color:var(--muted);display:block}.ctl input{width:100%}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.8rem;margin:2px;border:1px solid var(--line)}
+.ok{background:#1f8a5b22;color:var(--accent)}.bad{background:#d6393922;color:#d63939;border-color:#d63939}
+.note{font-size:.8rem;color:var(--muted)}#log{font-size:.8rem;max-height:120px;overflow:auto;margin:6px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<header><h1>Battery Management and Solar Storage Dashboard</h1>
+<p>BMSIT&amp;M EEE, Batch 15. Data exported from the MATLAB simulation.</p>
+<nav><a href="#live">Live Charging</a><a href="#health">Battery Health</a><a href="#second">Second-Life</a><a href="#recycle">Recycling</a></nav></header>
+<main>
+<label>Scenario: <select id="sel"></select></label>
+<div class="cards" id="cards"></div>
+<div class="grid">
+ <div class="box"><canvas id="cP"></canvas></div>
+ <div class="box"><canvas id="cS"></canvas></div>
+ <div class="box"><canvas id="cV"></canvas></div>
+ <div class="box"><canvas id="cI"></canvas></div>
+ <div class="box"><canvas id="cT"></canvas></div>
+</div>
+<h3>All scenarios</h3>
+<div class="box wrap"><table id="tbl"></table></div>
+<section id="live"><h2>Live Charging and BMS Monitoring</h2>
+<p class="note">In-browser simulation using the same equations as the MATLAB model. Plug in to charge from the PV array. After unplugging, the BMS keeps measuring (vehicle load, standby drain, self-discharge, cooling).</p>
+<div class="box"><button id="plug"></button> <button class="alt" id="reset">Reset</button>
+<span id="mode" class="pill"></span> <label><input type="checkbox" id="bms" checked> BMS protection ON</label>
+<div class="ctl">
+<div><label>Irradiance: <span id="gv"></span> W/m²</label><input type="range" id="G" min="0" max="1000" value="800"></div>
+<div><label>Ambient: <span id="tv"></span> °C</label><input type="range" id="Ta" min="10" max="55" value="30"></div>
+<div><label>Vehicle load when unplugged: <span id="lv"></span> W</label><input type="range" id="L" min="0" max="5000" step="50" value="15"></div>
+<div><label>Speed: <span id="sv"></span> sim-min per second</label><input type="range" id="Sp" min="1" max="1440" value="30"></div></div>
+<div class="cards" id="lcards"></div><div id="checks"></div><ol id="log" reversed></ol></div>
+<div class="grid" style="margin-top:12px"><div class="box"><canvas id="lA"></canvas></div><div class="box"><canvas id="lB"></canvas></div></div></section>
+
+<section id="health"><h2>Battery Health and Ageing</h2>
+<label>Ageing case: <select id="hcase"></select></label>
+<div class="cards" id="hcards"></div>
+<div class="box"><canvas id="hC"></canvas></div>
+<p class="note" id="hnote"></p>
+<div class="box wrap"><table id="htbl"></table></div></section>
+
+<section id="second"><h2>Second-Life Assessment</h2><div class="box">
+<label>Battery age: <span id="agev">0</span> years (selected ageing case)</label>
+<input type="range" id="age" min="0" max="10" step=".5" value="0" style="width:100%"><p id="sres"></p>
+<p class="note">80% SoH is only a commonly used illustrative threshold. Reuse depends on chemistry, safety, power capability, cell imbalance, thermal history, regulations and the new application. It requires professional inspection, electrical testing, thermal/safety assessment and a suitable BMS.</p></div></section>
+
+<section id="recycle"><h2>End-of-Life and Recycling</h2><div class="box">
+<p><b>Pathway:</b> collection → safe assessment → authorised processing → material recovery → recovered materials re-enter supply chains. Routes are typically mechanical pre-processing followed by hydrometallurgical or pyrometallurgical recovery, done only in authorised facilities.</p>
+<div class="wrap"><table><tr><th>Chemistry</th><th>Typically recoverable materials</th></tr>
+<tr><td>NMC</td><td>Nickel, manganese, cobalt, lithium, copper, aluminium</td></tr>
+<tr><td>NCA</td><td>Nickel, cobalt, aluminium, lithium, copper</td></tr>
+<tr><td>LFP</td><td>Lithium, iron, phosphate, copper, aluminium (no nickel or cobalt)</td></tr></table></div>
+<p class="note">Safety: never open, shred or chemically treat cells yourself, because of fire, chemical and electrical hazards. Return used batteries to authorised collection channels (India: Battery Waste Management Rules, 2022; verify current requirements).</p></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="data/results.js"></script>
+<script src="data/degradation.js"></script>
+<script>
+const charts = {};
+const fmt = (v, d = 2) => (v === null || v === undefined) ? 'n/a' : Number(v).toFixed(d);
+function draw(id, title, labels, sets, unit) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), {
+    type: 'line',
+    data: { labels, datasets: sets.map(s => ({ label: s[0], data: s[1], borderWidth: 1.5, pointRadius: 0, tension: 0.2 })) },
+    options: { animation: false, plugins: { title: { display: true, text: title } },
+      scales: { x: { title: { display: true, text: 'Hour' }, ticks: { maxTicksLimit: 9 } }, y: { title: { display: true, text: unit } } } }
+  });
+}
+function show(D, key) {
+  const s = D.scenarios[key], t = s.t.map(x => x.toFixed(1)), m = s.summary;
+  const items = [['Solar generated', fmt(m.PV_kWh) + ' kWh'], ['Load served', fmt(m.Load_kWh) + ' kWh'],
+    ['Round-trip eff.', fmt(m.RoundTrip_pct, 1) + ' %'], ['Solar used', fmt(m.SolarUsed_pct, 1) + ' %'],
+    ['CO2 avoided', fmt(m.CO2avoided_kg) + ' kg'], ['Years to 80% SoH', fmt(m.YearsTo80SoH, 1)],
+    ['Overcharge time', fmt(m.Overcharge_h) + ' h'], ['Deep discharge time', fmt(m.DeepDisch_h) + ' h'],
+    ['Max temperature', fmt(m.MaxTemp_C, 1) + ' C']];
+  document.getElementById('cards').innerHTML = items.map(i => `<div class="card"><b>${i[1]}</b><span>${i[0]}</span></div>`).join('');
+  draw('cP', 'PV and load power', t, [['PV', s.Ppv], ['Load', s.Pload]], 'W');
+  draw('cS', 'State of Charge', t, [['SoC', s.SoC]], '%');
+  draw('cV', 'Battery voltage', t, [['V', s.V]], 'V');
+  draw('cI', 'Battery current (+ discharge)', t, [['I', s.I]], 'A');
+  draw('cT', 'Battery temperature', t, [['T', s.T]], 'C');
+}
+function table(D) {
+  const cols = ['PV_kWh', 'Load_kWh', 'Unserved_kWh', 'RoundTrip_pct', 'CO2avoided_kg', 'Overcharge_h', 'DeepDisch_h', 'OverCurr_h', 'MaxTemp_C', 'YearsTo80SoH'];
+  let h = '<tr><th>Scenario</th>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr>';
+  for (const k in D.scenarios) { const m = D.scenarios[k].summary;
+    h += `<tr><td>${D.scenarios[k].label}</td>` + cols.map(c => `<td>${fmt(m[c])}</td>`).join('') + '</tr>'; }
+  document.getElementById('tbl').innerHTML = h;
+}
+function start(D) {
+  const sel = document.getElementById('sel');
+  for (const k in D.scenarios) sel.add(new Option(D.scenarios[k].label, k));
+  sel.onchange = () => show(D, sel.value);
+  show(D, sel.value); table(D);
+}
+if (window.RESULTS) start(window.RESULTS);
+else fetch('data/results.json').then(r => r.json()).then(start).catch(e => {
+  document.getElementById('cards').textContent =
+  'No data found. Run bms_solar_model.m in MATLAB first so that data/results.js is created.'; });
+</script>
+<script>
+(function () {
+const $ = id => document.getElementById(id);
+const P = { Ns: 13, Cn: 100, R0: .02, Vmax: 54.6, Vmin: 40, Imax: 80, Tmax: 45, Rth: .3, Cth: 2e4, Ppv: 3000, sd: 0.02 / (30 * 86400) };
+const FN = ['OK', 'Over-voltage: charging stopped', 'Under-voltage / low SoC: discharge stopped', 'Over-current: battery disconnected', 'Over-temperature: protection triggered'];
+let S;
+const clock = t => `Day ${Math.floor(t / 86400)} ${String(Math.floor(t % 86400 / 3600)).padStart(2, '0')}:${String(Math.floor(t % 3600 / 60)).padStart(2, '0')}`;
+function init() { S = { plug: false, soc: .2, T: +$('Ta').value, fade: 0, t: 0, efc: 0, Ein: 0, lc: false, ld: false, f: 0, V: 0, I: 0, log: [] }; step(0); }
+function step(dt) {
+  const G = +$('G').value, Ta = +$('Ta').value, bms = $('bms').checked;
+  const Rb = P.R0 * (1 + 2 * S.fade), s = Math.min(S.soc, 1);
+  const Voc = P.Ns * (3 + 1.1 * s + .1 * s ** 3 + 2 * Math.max(S.soc - 1, 0));
+  let I = 0, f = 0;
+  if (S.plug) {                                   // charging from PV
+    let Pc = Math.max(0, P.Ppv * G / 1000 * (1 - .004 * (Ta + .03 * G - 25)));
+    if (bms && (S.lc || S.T >= P.Tmax)) { Pc = 0; f = S.T >= P.Tmax ? 4 : 1; }
+    I = -(-Voc + Math.sqrt(Voc * Voc + 4 * Rb * Pc)) / (2 * Rb);
+  } else {                                        // unplugged: vehicle load / standby
+    let Pd = +$('L').value;
+    if (S.soc <= 0 || (bms && (S.ld || S.T >= P.Tmax))) { Pd = 0; f = S.T >= P.Tmax ? 4 : 2; }
+    Pd = Math.min(Pd, .99 * Voc * Voc / (4 * Rb));
+    I = (Voc - Math.sqrt(Voc * Voc - 4 * Rb * Pd)) / (2 * Rb);
+  }
+  if (bms && Math.abs(I) > P.Imax) { I = 0; f = 3; }
+  const V = Voc - I * Rb;
+  S.soc -= (I < 0 ? .99 * I : I) * dt / (P.Cn * (1 - S.fade) * 3600) + P.sd * dt;
+  S.soc = Math.min(1.1, Math.max(0, S.soc));
+  S.T += dt * (I * I * Rb - (S.T - Ta) / P.Rth) / P.Cth;
+  const st = Math.exp(.05 * (S.T - 25)) * (1 + 4 * (S.soc > .98 || S.soc < .1)) * (1 + (Math.abs(I) > P.Imax));
+  const de = Math.abs(I) * dt / 3600 / (2 * P.Cn); S.efc += de; S.fade += .2 / 1500 * de * st;
+  if (I < 0) S.Ein += -I * V * dt / 3.6e6;
+  if (bms) {
+    if (S.soc >= .95 || V >= P.Vmax) S.lc = true; else if (S.soc < .9) S.lc = false;
+    if (S.soc <= .1 || V <= P.Vmin) S.ld = true; else if (S.soc >= .15) S.ld = false;
+  }
+  S.t += dt; S.V = V; S.I = I;
+  if (f !== S.f) { S.log.unshift(clock(S.t) + ' - ' + FN[f]); S.log = S.log.slice(0, 8); }
+  S.f = f;
+}
+function render() {
+  const c = [['Voltage', S.V.toFixed(1) + ' V'], ['Current', S.I.toFixed(1) + ' A'], ['Power', (S.V * S.I / 1000).toFixed(2) + ' kW'],
+    ['SoC', (S.soc * 100).toFixed(1) + ' %'], ['Temperature', S.T.toFixed(1) + ' °C'], ['Energy charged', S.Ein.toFixed(2) + ' kWh'],
+    ['Session EFC', S.efc.toFixed(3)], ['Sim time', clock(S.t)]];
+  $('lcards').innerHTML = c.map(x => `<div class="card"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+  const ck = [['Over-voltage', S.V < P.Vmax], ['Under-voltage', S.V > P.Vmin], ['Over-current', Math.abs(S.I) < P.Imax], ['Over-temperature', S.T < P.Tmax], ['SoC window 10-95%', S.soc > .1 && S.soc < .95]];
+  $('checks').innerHTML = ck.map(x => `<span class="pill ${x[1] ? 'ok' : 'bad'}">${x[0]}: ${x[1] ? 'OK' : 'LIMIT'}</span>`).join('') + `<br><span class="note">BMS action: ${FN[S.f]}</span>`;
+  $('mode').textContent = S.plug ? 'PLUGGED IN: charging from PV' : 'UNPLUGGED: BMS still monitoring';
+  $('log').innerHTML = S.log.map(l => `<li>${l}</li>`).join('');
+  [['G', 'gv'], ['Ta', 'tv'], ['L', 'lv'], ['Sp', 'sv']].forEach(k => $(k[1]).textContent = $(k[0]).value);
+  $('plug').textContent = S.plug ? 'Unplug' : 'Plug in to PV charger';
+}
+function dual(id, a, b) {
+  return new Chart($(id), { type: 'line', data: { labels: [], datasets: [
+    { label: a[0], data: [], yAxisID: 'y', borderWidth: 1.5, pointRadius: 0 }, { label: b[0], data: [], yAxisID: 'y1', borderWidth: 1.5, pointRadius: 0 }] },
+    options: { animation: false, scales: { y: { title: { display: true, text: a[1] } }, y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: b[1] } }, x: { ticks: { maxTicksLimit: 6 } } } } });
+}
+const cA = dual('lA', ['SoC', '%'], ['Temperature', '°C']), cB = dual('lB', ['Voltage', 'V'], ['Current (+ discharge)', 'A']);
+function push(c, l, a, b) {
+  const d = c.data; d.labels.push(l); d.datasets[0].data.push(a); d.datasets[1].data.push(b);
+  if (d.labels.length > 300) { d.labels.shift(); d.datasets.forEach(x => x.data.shift()); } c.update('none');
+}
+$('plug').onclick = () => { S.plug = !S.plug; S.log.unshift(clock(S.t) + (S.plug ? ' - Plugged in' : ' - Unplugged, BMS monitoring continues')); render(); };
+$('reset').onclick = () => { init(); [cA, cB].forEach(c => { c.data.labels = []; c.data.datasets.forEach(d => d.data = []); }); render(); };
+init(); render();
+setInterval(() => {
+  const sim = +$('Sp').value * 60 * .2, n = Math.max(1, Math.ceil(sim / 30));
+  for (let i = 0; i < n; i++) step(sim / n);
+  push(cA, clock(S.t), S.soc * 100, S.T); push(cB, clock(S.t), S.V, S.I); render();
+}, 200);
+
+// ---- Battery health and second life (data from MATLAB degradation.js) ----
+const D = window.DEGRADATION;
+function second() {
+  const f = () => {
+    if (!D) { $('sres').textContent = 'Run the MATLAB script to create data/degradation.js.'; return; }
+    const se = D.cases[$('hcase').value || 0].series, y = +$('age').value; $('agev').textContent = y;
+    let i = se.years.findIndex(v => v >= y); if (i < 0) i = se.years.length - 1; const h = se.soh[i];
+    const msg = h >= 80 ? 'Health is within the range commonly used for the original application. Continue normal use with BMS monitoring.'
+      : h >= 60 ? 'May be assessed for a less demanding stationary application such as solar storage, only after professional inspection, testing and with a suitable BMS.'
+      : 'Low health: likely unsuitable for reuse. Send to an authorised collection and recycling channel.';
+    $('sres').innerHTML = `<b>SoH at ${y} years: ${h.toFixed(1)} %</b><br>${msg}`;
+  };
+  $('age').oninput = f; $('hcase').addEventListener('change', f); f();
+}
+function health() {
+  if (!D) { $('hnote').textContent = 'No degradation data found. Run bms_solar_model.m to create data/degradation.js.'; second(); return; }
+  const sel = $('hcase'); D.cases.forEach((c, i) => sel.add(new Option(c.label, i)));
+  const show = () => {
+    const c = D.cases[sel.value];
+    const it = [['State of Health (10 y)', c.final_soh_percent.toFixed(1) + ' %'], ['Capacity remaining', c.capacity_remaining_Ah.toFixed(1) + ' Ah'],
+      ['Capacity fade', c.capacity_fade_percent.toFixed(1) + ' %'], ['Equivalent full cycles', Math.round(c.equivalent_full_cycles)],
+      ['Years to 80% SoH', c.years_to_80 == null ? '> 10' : c.years_to_80.toFixed(1)]];
+    $('hcards').innerHTML = it.map(x => `<div class="card"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+    $('hnote').textContent = 'Model: ' + c.ageing_model + '. Coefficients are illustrative and not validated against battery test data, so treat results as trends, not lifetime predictions.';
+  };
+  sel.onchange = show; show();
+  new Chart($('hC'), { type: 'scatter', data: { datasets: D.cases.map(c => ({ label: c.label, showLine: true, pointRadius: 0, borderWidth: 2, data: c.series.efc.map((x, i) => ({ x, y: c.series.soh[i] })) })) },
+    options: { animation: false, plugins: { title: { display: true, text: 'SoH versus equivalent full cycles' } }, scales: { x: { title: { display: true, text: 'Equivalent full cycles' } }, y: { title: { display: true, text: 'SoH (%)' } } } } });
+  $('htbl').innerHTML = '<tr><th>Case</th><th>Mean temp (C)</th><th>EFC per day</th><th>SoH at 10 y (%)</th><th>Years to 80%</th></tr>' +
+    D.cases.map(c => `<tr><td>${c.label}</td><td>${c.Tmean_C.toFixed(1)}</td><td>${c.efc_per_day.toFixed(3)}</td><td>${c.final_soh_percent.toFixed(1)}</td><td>${c.years_to_80 == null ? '> 10' : c.years_to_80.toFixed(1)}</td></tr>`).join('');
+  second();
+}
+health();
+})();
+</script>
+</body>
+</html>
